@@ -1,5 +1,6 @@
 # Setup ----
 library(tidyverse)
+source("bomdata_exclusions.R")
 
 toll_station_directions <- 
   readr::read_csv("C:/users/snohan/documents/autopass_raw/toll_directions.csv") |> 
@@ -57,8 +58,6 @@ readr::write_csv2(raw, "H:/autopass_dt/dt_2025_leirfoss.csv")
 
 
 # Trondheim 2019-2025 ----
-source("bomdata_trondheim_exclusions.R")
-
 toll_station_info_trd <- readr::read_rds(file = "bomdata_trondheim/trd_toll_stations.rds")
 
 # toll_station_directions_trd <-
@@ -223,7 +222,7 @@ daily_lane_2019_2025 <-
     year = lubridate::year(date)
   ) |> 
   # Exclusions
-  tidy_toll_data() |> 
+  tidy_toll_data_trd() |> 
   dplyr::left_join(
     toll_station_info_trd |> dplyr::select(trp_id, nvdb_id),
     by = "trp_id"
@@ -324,7 +323,7 @@ daily_lane_2018_2021_nj <-
 
 
 ## Gather all hourly data
-hourly_files <-
+hourly_files_nj <-
   base::list.files(
     "H:/Programmering/R/byindeks/bomdata_nj/analytics",
     pattern = "2022.*|2023.*|2024.*|2025.*",
@@ -335,18 +334,18 @@ hourly_files <-
     full.names = TRUE
   )
 
-hourly_data <-
+hourly_data_nj <-
   do.call(
     bind_rows,
     lapply(
-      hourly_files,
+      hourly_files_nj,
       readr::read_rds
     )
   )
 
 ## Daily by lane
-tolling_data_daily_lane_raw <-
-  hourly_data |> 
+daily_lane_2021_2025_nj <-
+  hourly_data_nj |> 
   # NB! 201, 801 and 802 is duplicated in all hourly files!!!
   dplyr::distinct() |> 
   dplyr::summarise(
@@ -375,4 +374,6 @@ tolling_data_daily_lane_raw <-
     lane = factor(lane, levels = c("1", "3", "5", "7", "2", "4", "6", "8"))
   )
 
-source("bomdata_nj_exclusions.R")
+
+# Exclusions
+  tidy_toll_data_nj()

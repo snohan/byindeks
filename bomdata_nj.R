@@ -296,7 +296,8 @@ tolling_data_daily_lane_raw <-
     lane = factor(lane, levels = c("1", "3", "5", "7", "2", "4", "6", "8"))
   )
 
-source("bomdata_nj_exclusions.R")
+source("bomdata_exclusions.R")
+tolling_data_daily_lane <- tolling_data_daily_lane_raw |> tidy_toll_data_nj()
 
 ## Check daily by lane ----
 plot_toll_station_data_per_lane(base::unique(bomstasjoner_nj$trp_id)[1], c(2022), bomstasjoner_nj)
