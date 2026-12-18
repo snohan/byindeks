@@ -128,9 +128,11 @@ tolling_station_ids_apar <-
 apar_files <-
   list.files(
     "H:/Programmering/R/byindeks/bomdata_trondheim/raw_apar_2021-5_",
-    #pattern = "2021.*",
+    pattern = "2021.*",
     #pattern = "2022.*|2023.*|2024.*",
-    pattern = "2025.*|2026.*",
+    # pattern = "2025.*|2026.*",
+    # Check
+    # pattern = "2024.*",
     all.files = TRUE,
     no.. = TRUE,
     full.names = TRUE
@@ -201,6 +203,8 @@ tolling_data_daily <-
 
 # Exclusions
 source("bomdata_trondheim_exclusions.R")
+tolling_data_daily_tidy <- tidy_toll_data(tolling_data_daily)
+
 
 # tolling_data_daily_total <-
 #   tolling_data_daily_tidy |>

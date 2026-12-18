@@ -12,8 +12,9 @@
 # 55 flyttet fra Nord for Sluppen bru til Oslovegen nord for Nydalsbrua med oppstart medio august 2023
 # Skal derfor behandles som nytt punkt etter det. Men ligger nå på samme lenke som TRP Oslovegen.
 
-tolling_data_daily_tidy <-
-  tolling_data_daily |>
+tidy_toll_data <- function(df) {
+
+  df |>
   dplyr::filter(!(trp_id == "51" & date %in% ymd(c("2025-10-04")))) |>
   dplyr::filter(!(trp_id == "52" & date %in% ymd(c("2022-05-12", "2022-05-13", "2022-05-20")))) |>
   dplyr::filter(!(trp_id == "52" & date %in% ymd(c("2023-01-18", "2023-01-19", "2023-04-24", "2023-04-25", "2023-04-26")))) |>
@@ -59,3 +60,4 @@ tolling_data_daily_tidy <-
   dplyr::filter(!(trp_id == "86" & month == "2021-01-01")) |>
   dplyr::filter(!(trp_id == "86" & month == "2021-03-01")) |>
   dplyr::filter(!(trp_id == "86" & month == "2021-04-01"))
+}
