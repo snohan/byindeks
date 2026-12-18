@@ -19,6 +19,7 @@ Thumbs.db
 *.tex
 *.json
 *.geojson
+*.gpkg
 *.ipynb
 *.zip
 
