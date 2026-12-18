@@ -64,6 +64,7 @@ toll_station_info_trd <- readr::read_rds(file = "bomdata_trondheim/trd_toll_stat
 #   toll_station_directions |> 
 #   dplyr::filter(nvdb_id %in% c(toll_station_info_trd$nvdb_id, "264832270"))
 
+
 ## Daily lane ----
 daily_lane_2019_202103 <-
   readr::read_rds(file = "bomdata_trondheim/data_2019_2021_hourly.rds") |> 
@@ -216,12 +217,12 @@ daily_lane_2019_2025 <-
   dplyr::filter(
     !(class == "ukjent")
   ) |> 
+  # Exclusions
   dplyr::mutate(
     day = lubridate::mday(date),
     month = lubridate::floor_date(date, "month"),
     year = lubridate::year(date)
   ) |> 
-  # Exclusions
   tidy_toll_data_trd() |> 
   dplyr::left_join(
     toll_station_info_trd |> dplyr::select(trp_id, nvdb_id),
@@ -251,12 +252,13 @@ daily_lane_2019_2025 <-
     lmv = tidyr::replace_na(lmv, 0),
     hmv = tidyr::replace_na(hmv, 0)
   ) |> 
-  # Add direction info from Autopass
   dplyr::left_join(
     toll_station_directions |> dplyr::select(nvdb_id, direction, lane),
     by = dplyr::join_by(nvdb_id, lane)
   )
 
+
+## CSV ----
 # Split csv by year
 csv_year <- 2025
 daily_lane_2019_2025 |> 
@@ -268,6 +270,35 @@ daily_lane_2019_2025 |>
 
 
 # Nord-Jæren 2018-2025 ----
+# Data considerations
+# 1. 109 ved sykehuset har lavere tall i nov og des 2025 - hvorfor?
+# 2. Bybrua har skiftet ID fra 101 til 114. Den har byttet innkrevingsretning fra 25.11.2020.
+#    Men i 2025 går mye av trafikken i Hundvågtunnelen i stedet for over Bybrua. Da må bomstasjoene i tunnelen være med. 
+#    Må da ta bare den ene kjøreretningen som er lik den ene som fanges opp av 114.
+#    Men sammenligningen blir ikke komplett da en del av trafikken som i dag går i tunnelen, gikk med ferje i 2019.
+#    Ergo er det best å utelate bomstasjonen på Bybrua fra sammenligningen før 2023.
+# 3. Bomstasjonene på Jåsund og Tananger er snudd fra og med 25.11.2020. Ser ut til at tallene er sum liten og stor etter dette og ut april 2021. 
+#    Denne perioden må ekskluderes, men gitt at vi kan sammenligne motsatte retninger, kan stasjonene være med.
+
+# Toll or TRP?
+# 4. Bomstasjoner og TRP som ligger på samme sted, og basert på data - hvilken bør velges:
+#    402 og Tastatorget, bom
+#    102 og Bjergsted, trp
+#    104 og Randabergveien, trp
+#    107 og Madlaveien ved Mosvatnet, trp
+#    114 og Bybrua sør, trp
+#    210 og Forus Gamleveien, trp
+#    301 og Strandgata nord, trp
+#    206 og Jåtten, trp
+#    207 og Forus (hovedveg pluss ramper), bom
+#    310 og Hana ved Rovik, bom
+#    308 og Austrått, trp
+#    306 og Brualand, bom
+#    304 og Oalsgata, trp
+#    205 og Bærheim, trp
+#    502 og Solastrand sør, trp
+#    TRP er å foretrekke da disse har begge retninger
+
 # Toll station info from NVDB
 toll_station_info_nj <- 
   readr::read_rds("bomdata_nj/bomstasjoner_nj.rds") |> 
@@ -279,7 +310,7 @@ toll_station_info_nj <-
     trp_id < 800
   )
 
-## 2018-2021 from Ferde ----
+## Daily lane ----
 daily_lane_2018_2021_nj <-
   purrr::map(
     c("2018", "2019", "2020", "2021_jan_april", "2021_mai_des"),
@@ -292,37 +323,20 @@ daily_lane_2018_2021_nj <-
     names_sep = "_",
     values_to = "traffic"
   ) |> 
-  tidyr::pivot_wider(
-    id_cols = c(date, trp_id),
-    names_from = class,
-    values_from = traffic
-  ) |> 
   dplyr::mutate(
-    lette = dplyr::coalesce(liten, 0) + dplyr::coalesce(u, 0),
-    tunge = dplyr::coalesce(stor, 0)
-  ) |> 
-  dplyr::select(trp_id, date, lmv = lette, hmv = tunge) |> 
-  dplyr::mutate(
-    # Fake lane
+    # Fake lane, but all stations have a single
     lane = "1",
-    date = lubridate::as_date(date)
-    # day = lubridate::mday(date),
-    # month = lubridate::floor_date(date, "month"),
-    # year = lubridate::year(date)
-  ) |>
-  dplyr::left_join(
-    toll_station_info_nj |> dplyr::select(trp_id, nvdb_id),
-    by = "trp_id"
+    date = lubridate::as_date(date),
+    class = dplyr::case_when(
+      class %in% c("liten", "u") ~ "lette",
+      class == "stor" ~ "tunge"
+    )
   ) |> 
-  # Add direction info from Autopass
-  dplyr::left_join(
-    toll_station_directions |> dplyr::select(nvdb_id, direction, lane),
-    by = dplyr::join_by(nvdb_id, lane)
+  dplyr::summarise(
+    traffic = base::sum(traffic, na.rm = TRUE),
+    .by = c(trp_id, lane, date, class)
   )
 
-
-
-## Gather all hourly data
 hourly_files_nj <-
   base::list.files(
     "H:/Programmering/R/byindeks/bomdata_nj/analytics",
@@ -343,8 +357,7 @@ hourly_data_nj <-
     )
   )
 
-## Daily by lane
-daily_lane_2021_2025_nj <-
+daily_lane_2022_2025_nj <-
   hourly_data_nj |> 
   # NB! 201, 801 and 802 is duplicated in all hourly files!!!
   dplyr::distinct() |> 
@@ -353,27 +366,57 @@ daily_lane_2021_2025_nj <-
     .by = c(trp_id, lane, date, class)
   ) |> 
   dplyr::mutate(
-    date = lubridate::as_date(date),
-    weekday = lubridate::wday(date, week_start = 1),
-    day = lubridate::mday(date),
-    month = lubridate::floor_date(date, "month"),
-    first_wday = lubridate::wday(month, week_start = 1),
-    day_aligned_by_weekday = day + (first_wday - 1),
-    year = lubridate::year(date)    
-  ) |> 
-  # The flipping of 107
-  dplyr::filter(
-    !(trp_id %in% c("107", "110", "114") & date >= ymd("2022-12-12") & lane == 1)
-  ) |> 
-  dplyr::mutate(
-    lane = 
-      dplyr::case_when(
-        trp_id %in% c("107", "110", "114") ~ as.factor(1),
-        TRUE ~ lane
-      ),
-    lane = factor(lane, levels = c("1", "3", "5", "7", "2", "4", "6", "8"))
+    date = lubridate::as_date(date)
   )
 
 
+## Gather all daily lane ----
+daily_lane_2018_2025_nj <-
+  dplyr::bind_rows(
+    daily_lane_2018_2021_nj,
+    daily_lane_2022_2025_nj
+  ) |> 
 # Exclusions
-  tidy_toll_data_nj()
+  dplyr::mutate(
+    day = lubridate::mday(date),
+    month = lubridate::floor_date(date, "month"),
+    year = lubridate::year(date)
+  ) |> 
+  tidy_toll_data_nj() |> 
+  dplyr::select(-day, -month, -year) |> 
+  dplyr::mutate(
+    class = dplyr::case_when(class == "lette" ~ "lmv", class == "tunge" ~ "hmv")
+  ) |> 
+  tidyr::pivot_wider(
+    names_from = class,
+    values_from = traffic
+  ) |> 
+  dplyr::mutate(
+    lmv = tidyr::replace_na(lmv, 0),
+    hmv = tidyr::replace_na(hmv, 0)
+  ) |> 
+  dplyr::filter(
+    trp_id < 800
+  ) |> 
+  dplyr::left_join(
+    toll_station_info_nj |> dplyr::select(trp_id, nvdb_id),
+    by = "trp_id"
+  ) |>
+  dplyr::left_join(
+    toll_station_directions |> dplyr::select(nvdb_id, direction, lane),
+    by = dplyr::join_by(nvdb_id, lane)
+  )
+
+
+## CSV ----
+# Split csv by year
+csv_year <- 2025
+daily_lane_2018_2025_nj |> 
+  dplyr::filter(
+    lubridate::year(date) == csv_year
+  ) |> 
+  dplyr::select(nvdb_id, direction, lane, date, lmv, hmv) |> 
+  readr::write_csv2(base::paste0("H:/autopass_dt/dt_", csv_year,"_nj.csv"))
+
+# 3 NVDB-ID-er finnes ikke blant bomstasjonene for 2018 og ble hoppet over: 1013148191, 1019972600, 1026491364
+# 3 NVDB-ID-er finnes ikke blant bomstasjonene for 2019 og ble hoppet over: 1013148191, 1019972600, 1026491364

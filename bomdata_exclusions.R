@@ -68,7 +68,6 @@ tidy_toll_data_trd <- function(df) {
 tidy_toll_data_nj <- function(df) {
 
   df |> 
-  # Check dates by weekday in each month, the plot doesn't show day of month on x axis!
   dplyr::filter(!(trp_id == "104" & date %in% ymd(c("2019-08-10", "2019-08-11", "2019-08-12", "2019-11-09")))) |> 
   dplyr::filter(!(trp_id == "106" & date %in% ymd(c("2019-03-09", "2019-03-10", "2019-11-09")))) |> 
   dplyr::filter(!(trp_id == "106" & date %in% seq.Date(as.Date("2022-03-21"), as.Date("2022-03-24"), 1))) |> 
@@ -116,7 +115,5 @@ tidy_toll_data_nj <- function(df) {
   dplyr::filter(!(trp_id == "603" & date %in% ymd(c("2018-11-12")))) |> 
   dplyr::filter(!(trp_id == "603" & date %in% seq.Date(as.Date("2018-11-30"), as.Date("2018-12-05"), 1))) |> 
   dplyr::filter(!(trp_id == "604" & date %in% ymd(c("2019-06-20"))))
-  # dplyr::filter(!(trp_id == "54" & month == "2021-07-01")) |>
-  # dplyr::filter(!(trp_id == "54" & year == 2022)) |>
-
+  
 }
